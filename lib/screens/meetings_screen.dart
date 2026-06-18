@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import '../widgets/stat_card.dart';
 import '../widgets/quick_actions.dart';
 
+enum MeetingStatus { completed, pending, upcoming, cancelled }
+
 class MeetingItem {
   final String title;
   final String category;
   final String date;
   final String time;
   final int participants;
+  final MeetingStatus status;
+  final String? duration;
 
   MeetingItem({
     required this.title,
@@ -15,11 +19,14 @@ class MeetingItem {
     required this.date,
     required this.time,
     required this.participants,
+    this.status = MeetingStatus.upcoming,
+    this.duration,
   });
 }
 
 class MeetingsScreen extends StatefulWidget {
-  const MeetingsScreen({Key? key}) : super(key: key);
+  final int activeTab;
+  const MeetingsScreen({Key? key, this.activeTab = 0}) : super(key: key);
 
   @override
   State<MeetingsScreen> createState() => _MeetingsScreenState();
@@ -27,14 +34,32 @@ class MeetingsScreen extends StatefulWidget {
 
 class _MeetingsScreenState extends State<MeetingsScreen> {
   int selectedDateDay = 24; // Default selected day (May 24)
+  String? _selectedStatCategory; // "Completed", "Pending", "Total Participants"
+  String? _selectedNavCategory; // "Join Meeting", "My Meetings", "Shared Meetings", "Meeting Logs"
+
+  // 1. General Meetings Data
   final List<MeetingItem> _meetings = [
-    MeetingItem(title: "Class 8 - A Parent Teacher Meeting", category: "Parent Teacher Meeting", date: "24 May 2024", time: "10:00 AM", participants: 12),
-    MeetingItem(title: "Staff Meeting", category: "Monthly Staff Meeting", date: "25 May 2024", time: "03:00 PM", participants: 18),
-    MeetingItem(title: "Science Department Meeting", category: "Department Meeting", date: "27 May 2024", time: "11:00 AM", participants: 8),
-    MeetingItem(title: "Project Discussion - Grade 10", category: "Academic Discussion", date: "29 May 2024", time: "02:30 PM", participants: 6),
-    MeetingItem(title: "School Management Meeting", category: "Management Meeting", date: "31 May 2024", time: "04:00 PM", participants: 15),
+    MeetingItem(title: "Class 8 - A Parent Teacher Meeting", category: "Parent Teacher Meeting", date: "24 May 2024", time: "10:00 AM", participants: 12, status: MeetingStatus.upcoming),
+    MeetingItem(title: "Staff Meeting", category: "Monthly Staff Meeting", date: "25 May 2024", time: "03:00 PM", participants: 18, status: MeetingStatus.pending),
+    MeetingItem(title: "Science Department Meeting", category: "Department Meeting", date: "27 May 2024", time: "11:00 AM", participants: 8, status: MeetingStatus.completed, duration: "45m"),
+    MeetingItem(title: "Project Discussion - Grade 10", category: "Academic Discussion", date: "29 May 2024", time: "02:30 PM", participants: 6, status: MeetingStatus.completed, duration: "1h 15m"),
+    MeetingItem(title: "School Management Meeting", category: "Management Meeting", date: "31 May 2024", time: "04:00 PM", participants: 15, status: MeetingStatus.upcoming),
   ];
 
+  // 2. My Meetings Data
+  final List<MeetingItem> _myMeetings = [
+    MeetingItem(title: "Grade 10 - Maths Extra Class", category: "Personal", date: "25 May 2024", time: "08:00 AM", participants: 20, status: MeetingStatus.upcoming),
+    MeetingItem(title: "Paper Correction Sync", category: "Personal", date: "23 May 2024", time: "04:00 PM", participants: 2, status: MeetingStatus.completed),
+    MeetingItem(title: "Doubt Clearing Session", category: "Personal", date: "22 May 2024", time: "05:00 PM", participants: 15, status: MeetingStatus.cancelled),
+  ];
+
+  // 3. Shared Meetings Data
+  final List<MeetingItem> _sharedMeetings = [
+    MeetingItem(title: "Annual Day Planning", category: "Admin Shared", date: "26 May 2024", time: "11:00 AM", participants: 50, status: MeetingStatus.upcoming),
+    MeetingItem(title: "New Exam Guidelines", category: "HOD Shared", date: "28 May 2024", time: "02:00 PM", participants: 30, status: MeetingStatus.upcoming),
+  ];
+
+  // Overlay for Live Meeting
   void _showJoinMeetingOverlay(String meetingTitle) {
     bool isMuted = false;
     bool isVideoOff = false;
@@ -54,18 +79,14 @@ class _MeetingsScreenState extends State<MeetingsScreen> {
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
                     children: [
-                      // Top header
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                meetingTitle,
-                                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                              ),
-                              const Text("PTM Session - Live", style: TextStyle(color: Colors.green, fontSize: 12)),
+                              Text(meetingTitle, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                              const Text("Live Session", style: TextStyle(color: Colors.green, fontSize: 12)),
                             ],
                           ),
                           Container(
@@ -76,72 +97,23 @@ class _MeetingsScreenState extends State<MeetingsScreen> {
                         ],
                       ),
                       const Spacer(),
-                      // Simulated video feed box
                       Container(
                         height: 350,
                         width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: Colors.grey[900],
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: Colors.white.withOpacity(0.2)),
-                        ),
+                        decoration: BoxDecoration(color: Colors.grey[900], borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.white.withOpacity(0.2))),
                         child: Center(
                           child: isVideoOff
-                              ? const Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.videocam_off, color: Colors.white54, size: 48),
-                                    SizedBox(height: 8),
-                                    Text("Your video is turned off", style: TextStyle(color: Colors.white70)),
-                                  ],
-                                )
-                              : ClipRRect(
-                                  borderRadius: BorderRadius.circular(24),
-                                  child: Image.network(
-                                    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                    height: double.infinity,
-                                  ),
-                                ),
+                              ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.videocam_off, color: Colors.white54, size: 48), SizedBox(height: 8), Text("Video is off", style: TextStyle(color: Colors.white70))])
+                              : ClipRRect(borderRadius: BorderRadius.circular(24), child: Image.network('https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400', fit: BoxFit.cover, width: double.infinity, height: double.infinity)),
                         ),
                       ),
                       const Spacer(),
-                      // Bottom controllers row
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
-                          // Mute
-                          FloatingActionButton(
-                            backgroundColor: isMuted ? Colors.red : Colors.white24,
-                            child: Icon(isMuted ? Icons.mic_off : Icons.mic, color: Colors.white),
-                            onPressed: () {
-                              setOverlayState(() {
-                                isMuted = !isMuted;
-                              });
-                            },
-                          ),
-                          // Camera
-                          FloatingActionButton(
-                            backgroundColor: isVideoOff ? Colors.red : Colors.white24,
-                            child: Icon(isVideoOff ? Icons.videocam_off : Icons.videocam, color: Colors.white),
-                            onPressed: () {
-                              setOverlayState(() {
-                                isVideoOff = !isVideoOff;
-                              });
-                            },
-                          ),
-                          // Leave
-                          FloatingActionButton(
-                            backgroundColor: Colors.red,
-                            child: const Icon(Icons.call_end, color: Colors.white),
-                            onPressed: () {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text("You left the meeting")),
-                              );
-                            },
-                          ),
+                          FloatingActionButton(backgroundColor: isMuted ? Colors.red : Colors.white24, child: Icon(isMuted ? Icons.mic_off : Icons.mic, color: Colors.white), onPressed: () => setOverlayState(() => isMuted = !isMuted)),
+                          FloatingActionButton(backgroundColor: isVideoOff ? Colors.red : Colors.white24, child: Icon(isVideoOff ? Icons.videocam_off : Icons.videocam, color: Colors.white), onPressed: () => setOverlayState(() => isVideoOff = !isVideoOff)),
+                          FloatingActionButton(backgroundColor: Colors.red, child: const Icon(Icons.call_end, color: Colors.white), onPressed: () => Navigator.pop(context)),
                         ],
                       ),
                       const SizedBox(height: 24),
@@ -156,465 +128,358 @@ class _MeetingsScreenState extends State<MeetingsScreen> {
     );
   }
 
-  void _showScheduleMeetingDialog() {
-    final titleController = TextEditingController();
-    final categoryController = TextEditingController();
-    final dateController = TextEditingController();
-    final timeController = TextEditingController();
-    final participantsController = TextEditingController();
+  void _showJoinMeetingDialog() {
+    final idController = TextEditingController();
+    final passwordController = TextEditingController();
+    String? errorMessage;
 
     showDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text("Schedule Online Meeting"),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleController,
-                  decoration: const InputDecoration(labelText: "Meeting Topic / Class"),
+          title: const Text("Join Meeting"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: Text(
+                    errorMessage!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                  ),
                 ),
-                TextField(
-                  controller: categoryController,
-                  decoration: const InputDecoration(labelText: "Category (e.g. Department Meeting)"),
-                ),
-                TextField(
-                  controller: dateController,
-                  decoration: const InputDecoration(labelText: "Date (e.g. 24 May 2024)"),
-                ),
-                TextField(
-                  controller: timeController,
-                  decoration: const InputDecoration(labelText: "Time (e.g. 10:00 AM)"),
-                ),
-                TextField(
-                  controller: participantsController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: "Expected Participants"),
-                ),
-              ],
-            ),
+              TextField(
+                controller: idController,
+                decoration: const InputDecoration(labelText: "Meeting ID", hintText: "Enter ID"),
+                onChanged: (_) {
+                  if (errorMessage != null) setDialogState(() => errorMessage = null);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: passwordController,
+                decoration: const InputDecoration(labelText: "Password", hintText: "Enter Password"),
+                obscureText: true,
+                onChanged: (_) {
+                  if (errorMessage != null) setDialogState(() => errorMessage = null);
+                },
+              ),
+            ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel"),
-            ),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
             ElevatedButton(
               onPressed: () {
-                if (titleController.text.isNotEmpty) {
-                  setState(() {
-                    _meetings.add(MeetingItem(
-                      title: titleController.text,
-                      category: categoryController.text.isNotEmpty ? categoryController.text : "Online Meeting",
-                      date: dateController.text.isNotEmpty ? dateController.text : "24 May 2024",
-                      time: timeController.text.isNotEmpty ? timeController.text : "10:00 AM",
-                      participants: int.tryParse(participantsController.text) ?? 10,
-                    ));
+                if (idController.text.trim().isEmpty || passwordController.text.trim().isEmpty) {
+                  setDialogState(() {
+                    errorMessage = "Please enter credentials";
                   });
+                } else {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('${titleController.text} scheduled successfully')),
-                  );
+                  _showJoinMeetingOverlay("Meeting ${idController.text}");
                 }
               },
-              child: const Text("Schedule"),
+              child: const Text("Join"),
             ),
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Determine meetings scheduled for the currently selected calendar date
-    final String selectedDateString = "$selectedDateDay May 2024";
-    final selectedDayMeetings = _meetings.where((mt) => mt.date == selectedDateString).toList();
+    if (widget.activeTab == 0) return _buildOverviewTab();
+    if (widget.activeTab == 1) return _buildScheduleMeetingTab();
+    return _buildCalendarTab();
+  }
+
+  Widget _buildOverviewTab() {
+    final completedCount = _meetings.where((m) => m.status == MeetingStatus.completed).length;
+    final pendingCount = _meetings.where((m) => m.status == MeetingStatus.pending).length;
+    final totalParticipants = _meetings.fold(0, (sum, m) => sum + m.participants);
 
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Overview Section
-          const Padding(
-            padding: EdgeInsets.all(16.0),
-            child: Text(
-              "Overview",
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1B263B),
-              ),
-            ),
-          ),
+          const Padding(padding: EdgeInsets.all(16.0), child: Text("Overview", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1B263B)))),
           SizedBox(
-            height: 110,
+            height: 135,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               children: [
-                StatCard(
-                  title: "Upcoming Meetings",
-                  value: "${_meetings.length}",
-                  icon: Icons.video_camera_front,
-                  iconColor: Colors.blue,
-                  iconBackgroundColor: Colors.blue.withOpacity(0.1),
-                ),
-                StatCard(
-                  title: "Completed Meetings",
-                  value: "18",
-                  icon: Icons.check_circle_outline,
-                  iconColor: Colors.green,
-                  iconBackgroundColor: Colors.green.withOpacity(0.1),
-                ),
-                StatCard(
-                  title: "Pending Meetings",
-                  value: "3",
-                  icon: Icons.hourglass_top,
-                  iconColor: Colors.orange,
-                  iconBackgroundColor: Colors.orange.withOpacity(0.1),
-                ),
-                StatCard(
-                  title: "Total Participants",
-                  value: "96",
-                  icon: Icons.group,
-                  iconColor: Colors.purple,
-                  iconBackgroundColor: Colors.purple.withOpacity(0.1),
-                ),
+                StatCard(title: "Completed Meetings", value: "$completedCount", icon: Icons.check_circle_outline, iconColor: Colors.green, iconBackgroundColor: Colors.green.withOpacity(0.1), isSelected: _selectedStatCategory == "Completed", onTap: () => setState(() { _selectedStatCategory = _selectedStatCategory == "Completed" ? null : "Completed"; _selectedNavCategory = null; })),
+                StatCard(title: "Pending Meetings", value: "$pendingCount", icon: Icons.hourglass_top, iconColor: Colors.orange, iconBackgroundColor: Colors.orange.withOpacity(0.1), isSelected: _selectedStatCategory == "Pending", onTap: () => setState(() { _selectedStatCategory = _selectedStatCategory == "Pending" ? null : "Pending"; _selectedNavCategory = null; })),
+                StatCard(title: "Total Participants", value: "$totalParticipants", icon: Icons.group, iconColor: Colors.purple, iconBackgroundColor: Colors.purple.withOpacity(0.1), isSelected: _selectedStatCategory == "Participants", onTap: () => setState(() { _selectedStatCategory = _selectedStatCategory == "Participants" ? null : "Participants"; _selectedNavCategory = null; })),
               ],
             ),
           ),
-          const SizedBox(height: 20),
-
-          // 2. Upcoming Meetings List
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  "Upcoming Meetings (${_meetings.length})",
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1B263B),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {},
-                  child: const Text("View All", style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey[200]!),
-              ),
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _meetings.length,
-                separatorBuilder: (context, index) => const Divider(height: 1, color: Colors.grey),
-                itemBuilder: (context, index) {
-                  final mt = _meetings[index];
-                  return Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // Meeting icon
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.blue[50],
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(Icons.videocam_outlined, color: Colors.blue[800], size: 20),
-                        ),
-                        const SizedBox(width: 12),
-                        // Text details
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                mt.title,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1B263B)),
-                              ),
-                              Text(
-                                mt.category,
-                                style: TextStyle(color: Colors.grey[500], fontSize: 11),
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  Icon(Icons.calendar_today, size: 10, color: Colors.grey[600]),
-                                  const SizedBox(width: 4),
-                                  Text(mt.date, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                                  const SizedBox(width: 12),
-                                  Icon(Icons.access_time, size: 10, color: Colors.grey[600]),
-                                  const SizedBox(width: 4),
-                                  Text(mt.time, style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                                  const SizedBox(width: 12),
-                                  Icon(Icons.group_outlined, size: 10, color: Colors.grey[600]),
-                                  const SizedBox(width: 4),
-                                  Text("${mt.participants} Part.", style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        // Join Button
-                        ElevatedButton(
-                          onPressed: () => _showJoinMeetingOverlay(mt.title),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue[800],
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          child: const Text("Join", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.more_vert, color: Colors.grey, size: 20),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // 3. Calendar Grid & Strip Section
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  "Calendar",
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1B263B),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(color: Colors.grey[100], borderRadius: BorderRadius.circular(6)),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.calendar_today, size: 12, color: Colors.grey),
-                      const SizedBox(width: 6),
-                      const Text("May 2024", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      const SizedBox(width: 6),
-                      Icon(Icons.keyboard_arrow_left, size: 16, color: Colors.grey[600]),
-                      Icon(Icons.keyboard_arrow_right, size: 16, color: Colors.grey[600]),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          if (_selectedStatCategory != null) ...[const SizedBox(height: 24), Padding(padding: const EdgeInsets.symmetric(horizontal: 16.0), child: Text("$_selectedStatCategory Details", style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF1B263B)))), const SizedBox(height: 12), _buildStatDetailsList()],
+          const SizedBox(height: 24),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 16.0), child: Text("Navigation Buttons", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF1B263B)))),
           const SizedBox(height: 12),
-
-          // Weekly Calendar strip (19 to 31 May)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey[200]!),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildCalendarDayHeader("Sun"),
-                      _buildCalendarDayHeader("Mon"),
-                      _buildCalendarDayHeader("Tue"),
-                      _buildCalendarDayHeader("Wed"),
-                      _buildCalendarDayHeader("Thu"),
-                      _buildCalendarDayHeader("Fri"),
-                      _buildCalendarDayHeader("Sat"),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildCalendarDayNumber(19),
-                      _buildCalendarDayNumber(20),
-                      _buildCalendarDayNumber(21),
-                      _buildCalendarDayNumber(22),
-                      _buildCalendarDayNumber(23),
-                      _buildCalendarDayNumber(24),
-                      _buildCalendarDayNumber(25),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildCalendarDayNumber(26),
-                      _buildCalendarDayNumber(27),
-                      _buildCalendarDayNumber(28),
-                      _buildCalendarDayNumber(29),
-                      _buildCalendarDayNumber(30),
-                      _buildCalendarDayNumber(31),
-                      _buildCalendarDayNumber(1, isNextMonth: true),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Events lists for selected date
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 2.2,
               children: [
-                Text(
-                  "Schedule for $selectedDateString",
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
-                ),
-                const SizedBox(height: 8),
-                if (selectedDayMeetings.isEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.grey[50],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey[200]!),
-                    ),
-                    child: const Center(
-                      child: Text("No meetings scheduled for this day", style: TextStyle(color: Colors.grey, fontSize: 12)),
-                    ),
-                  )
-                else
-                  ...selectedDayMeetings.map((mt) {
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.grey[200]!),
-                      ),
-                      child: Row(
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(mt.time, style: TextStyle(color: Colors.blue[800], fontSize: 11, fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 2),
-                              const Text("Duration: 1h", style: TextStyle(color: Colors.grey, fontSize: 9)),
-                            ],
-                          ),
-                          const SizedBox(width: 12),
-                          Container(height: 24, width: 1, color: Colors.grey[300]),
-                          const SizedBox(width: 12),
-                          const Icon(Icons.videocam, color: Colors.blue, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(mt.title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1B263B))),
-                                Text(mt.category, style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: Colors.blue[50], borderRadius: BorderRadius.circular(4)),
-                            child: Text("Upcoming", style: TextStyle(color: Colors.blue[800], fontSize: 9, fontWeight: FontWeight.bold)),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.more_vert, color: Colors.grey, size: 18),
-                        ],
-                      ),
-                    );
-                  }).toList(),
+                _buildNavButton("Join Meeting", Icons.videocam, Colors.blue, () => _showJoinMeetingDialog()),
+                _buildNavButton("My Meetings", Icons.person, Colors.indigo, () => setState(() { _selectedNavCategory = _selectedNavCategory == "My Meetings" ? null : "My Meetings"; _selectedStatCategory = null; }), isSelected: _selectedNavCategory == "My Meetings"),
+                _buildNavButton("Shared Meetings", Icons.share, Colors.teal, () => setState(() { _selectedNavCategory = _selectedNavCategory == "Shared Meetings" ? null : "Shared Meetings"; _selectedStatCategory = null; }), isSelected: _selectedNavCategory == "Shared Meetings"),
+                _buildNavButton("Meeting Logs", Icons.list_alt, Colors.blueGrey, () => setState(() { _selectedNavCategory = _selectedNavCategory == "Meeting Logs" ? null : "Meeting Logs"; _selectedStatCategory = null; }), isSelected: _selectedNavCategory == "Meeting Logs"),
               ],
             ),
           ),
-          const SizedBox(height: 20),
-
-          // 4. Quick Actions
-          QuickActionsBar(
-            actions: [
-              QuickActionItem(title: "Schedule Meeting", icon: Icons.add_circle_outline, onTap: _showScheduleMeetingDialog),
-              QuickActionItem(title: "View Calendar", icon: Icons.calendar_month, onTap: () {}),
-              QuickActionItem(title: "Meeting History", icon: Icons.history, onTap: () {}),
-              QuickActionItem(title: "Meeting Link Settings", icon: Icons.link, onTap: () {}),
-            ],
-          ),
+          if (_selectedNavCategory != null && _selectedNavCategory != "Join Meeting") ...[const SizedBox(height: 24), Padding(padding: const EdgeInsets.symmetric(horizontal: 16.0), child: Text("$_selectedNavCategory", style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF1B263B)))), const SizedBox(height: 12), _buildNavDetailsList()],
+          const SizedBox(height: 24),
+          QuickActionsBar(actions: [QuickActionItem(title: "Schedule Meeting", icon: Icons.add_circle_outline, onTap: () {}), QuickActionItem(title: "View Calendar", icon: Icons.calendar_month, onTap: () {}), QuickActionItem(title: "Meeting History", icon: Icons.history, onTap: () {})]),
         ],
       ),
     );
   }
 
-  Widget _buildCalendarDayHeader(String day) {
-    return Expanded(
-      child: Center(
-        child: Text(
-          day,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
+  Widget _buildStatDetailsList() {
+    List<MeetingItem> filtered = [];
+    if (_selectedStatCategory == "Completed") filtered = _meetings.where((m) => m.status == MeetingStatus.completed).toList();
+    else if (_selectedStatCategory == "Pending") filtered = _meetings.where((m) => m.status == MeetingStatus.pending).toList();
+    else filtered = _meetings;
+    return _buildMeetingList(filtered);
+  }
+
+  Widget _buildNavDetailsList() {
+    if (_selectedNavCategory == "My Meetings") return _buildMeetingList(_myMeetings, showStatusLabel: true);
+    if (_selectedNavCategory == "Shared Meetings") return _buildMeetingList(_sharedMeetings, showJoinButton: true);
+    if (_selectedNavCategory == "Meeting Logs") return _buildMeetingList(_meetings.where((m) => m.status == MeetingStatus.completed).toList(), isLog: true);
+    return const SizedBox();
+  }
+
+  Widget _buildMeetingList(List<MeetingItem> meetings, {bool showJoinButton = false, bool isLog = false, bool showStatusLabel = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Container(
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey[200]!)),
+        child: ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: meetings.length,
+          separatorBuilder: (context, index) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final mt = meetings[index];
+            return ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              leading: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: _getStatusColor(mt.status).withOpacity(0.1), borderRadius: BorderRadius.circular(8)), child: Icon(isLog ? Icons.history : Icons.videocam_outlined, color: _getStatusColor(mt.status), size: 20)),
+              title: Text(mt.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1B263B))),
+              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const SizedBox(height: 4),
+                Text(isLog ? "Duration: ${mt.duration ?? 'N/A'}" : mt.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.grey[500], fontSize: 11)),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.calendar_today, size: 10, color: Colors.grey), const SizedBox(width: 4), Text("${mt.date} • ${mt.time}", style: const TextStyle(fontSize: 10, color: Colors.grey))]),
+                    Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.group_outlined, size: 10, color: Colors.grey), const SizedBox(width: 4), Text("${mt.participants}", style: const TextStyle(fontSize: 10, color: Colors.grey))]),
+                  ],
+                ),
+              ]),
+              trailing: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (showJoinButton) ElevatedButton(onPressed: () => _showJoinMeetingOverlay(mt.title), style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[800], foregroundColor: Colors.white, minimumSize: const Size(50, 26), padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))), child: const Text("Join", style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold))),
+                  if (showStatusLabel) _buildStatusChip(mt.status),
+                  if (isLog) const Text("Success", style: TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold)),
+                ],
+              ),
+            );
+          },
         ),
+      ),
+    );
+  }
+
+  Widget _buildStatusChip(MeetingStatus status) {
+    Color color = _getStatusColor(status);
+    return Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(4)), child: Text(status.name.toUpperCase(), style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.bold)));
+  }
+
+  Color _getStatusColor(MeetingStatus status) {
+    switch (status) {
+      case MeetingStatus.completed: return Colors.green;
+      case MeetingStatus.pending: return Colors.orange;
+      case MeetingStatus.upcoming: return Colors.blue;
+      case MeetingStatus.cancelled: return Colors.red;
+    }
+  }
+
+  Widget _buildNavButton(String title, IconData icon, Color color, VoidCallback onTap, {bool isSelected = false}) {
+    return Container(
+      decoration: BoxDecoration(color: isSelected ? color.withOpacity(0.05) : Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: isSelected ? color : Colors.grey[200]!), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 4, offset: const Offset(0, 2))]),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Row(children: [Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8)), child: Icon(icon, color: color, size: 18)), const SizedBox(width: 8), Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isSelected ? color : const Color(0xFF1B263B))))])),
+      ),
+    );
+  }
+
+  Widget _buildScheduleMeetingTab() {
+    final List<MeetingItem> upcoming = _meetings.where((m) => m.status == MeetingStatus.upcoming).toList();
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text("Upcoming Meetings (${upcoming.length})", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1B263B))),
+                TextButton(onPressed: () {}, child: const Text("View All", style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold))),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Container(
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey[200]!)),
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: upcoming.length,
+                separatorBuilder: (context, index) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final mt = upcoming[index];
+                  return ListTile(
+                    contentPadding: const EdgeInsets.all(10),
+                    leading: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.blue[50], borderRadius: BorderRadius.circular(8)), child: Icon(Icons.videocam_outlined, color: Colors.blue[800], size: 20)),
+                    title: Text(mt.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1B263B))),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const SizedBox(height: 4),
+                      Text(mt.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.grey[500], fontSize: 11)),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.calendar_today, size: 10, color: Colors.grey), const SizedBox(width: 4), Text("${mt.date} • ${mt.time}", style: const TextStyle(fontSize: 10, color: Colors.grey))]),
+                          Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.group_outlined, size: 10, color: Colors.grey), const SizedBox(width: 4), Text("${mt.participants}", style: const TextStyle(fontSize: 10, color: Colors.grey))]),
+                        ],
+                      ),
+                    ]),
+                    trailing: ElevatedButton(onPressed: () => _showJoinMeetingOverlay(mt.title), style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[800], foregroundColor: Colors.white, minimumSize: const Size(50, 26), padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))), child: const Text("Join", style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold))),
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          _buildCalendarSection(),
+          const SizedBox(height: 24),
+          _buildScheduleSection(),
+          const SizedBox(height: 20),
+          QuickActionsBar(actions: [QuickActionItem(title: "Schedule Meeting", icon: Icons.add_circle_outline, onTap: () {}), QuickActionItem(title: "View Calendar", icon: Icons.calendar_month, onTap: () {}), QuickActionItem(title: "Meeting History", icon: Icons.history, onTap: () {})]),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCalendarTab() {
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildCalendarSection(),
+          const SizedBox(height: 16),
+          _buildScheduleSection(),
+          const SizedBox(height: 20),
+          QuickActionsBar(actions: [QuickActionItem(title: "View Calendar", icon: Icons.calendar_month, onTap: () {}), QuickActionItem(title: "Meeting History", icon: Icons.history, onTap: () {})]),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCalendarSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text("Calendar", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1B263B))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: Colors.grey[100], borderRadius: BorderRadius.circular(6)),
+                child: Row(children: [const Text("May 2024", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)), const SizedBox(width: 8), Icon(Icons.keyboard_arrow_left, size: 16, color: Colors.grey[600]), Icon(Icons.keyboard_arrow_right, size: 16, color: Colors.grey[600])]),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey[200]!)),
+            child: Column(children: [
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => Expanded(child: Center(child: Text(day, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey))))).toList()),
+              const SizedBox(height: 12),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [19, 20, 21, 22, 23, 24, 25].map((n) => _buildCalendarDayNumber(n)).toList()),
+              const SizedBox(height: 12),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [26, 27, 28, 29, 30, 31, 1].map((n) => _buildCalendarDayNumber(n, isNextMonth: n == 1)).toList()),
+            ]),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildScheduleSection() {
+    final String selectedDateString = "$selectedDateDay May 2024";
+    final selectedDayMeetings = _meetings.where((mt) => mt.date == selectedDateString).toList();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text("Schedule for $selectedDateString", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+          const SizedBox(height: 8),
+          selectedDayMeetings.isEmpty
+              ? Container(width: double.infinity, padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: Colors.grey[50], borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey[200]!)), child: const Center(child: Text("No meetings scheduled", style: TextStyle(color: Colors.grey, fontSize: 12))))
+              : Column(children: selectedDayMeetings.map((mt) => Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey[200]!)),
+                  child: Row(children: [
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(mt.time, style: TextStyle(color: Colors.blue[800], fontSize: 11, fontWeight: FontWeight.bold)), const Text("1h Duration", style: TextStyle(color: Colors.grey, fontSize: 9))]),
+                    const SizedBox(width: 12),
+                    Container(height: 24, width: 1, color: Colors.grey[300]),
+                    const SizedBox(width: 12),
+                    const Icon(Icons.videocam, color: Colors.blue, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(mt.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1B263B))), Text(mt.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.grey))])),
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: Colors.blue[50], borderRadius: BorderRadius.circular(4)), child: Text("Upcoming", style: TextStyle(color: Colors.blue[800], fontSize: 9, fontWeight: FontWeight.bold))),
+                  ]),
+                )).toList()),
+        ],
       ),
     );
   }
 
   Widget _buildCalendarDayNumber(int num, {bool isNextMonth = false}) {
     final isSelected = num == selectedDateDay && !isNextMonth;
-    return Expanded(
-      child: InkWell(
-        onTap: isNextMonth
-            ? null
-            : () {
-                setState(() {
-                  selectedDateDay = num;
-                });
-              },
-        child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? Colors.blue[800] : Colors.transparent,
-            shape: BoxShape.circle,
-          ),
-          child: Text(
-            "$num",
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: isNextMonth
-                  ? Colors.grey[300]
-                  : (isSelected ? Colors.white : Colors.black87),
-            ),
-          ),
-        ),
-      ),
-    );
+    return Expanded(child: InkWell(onTap: isNextMonth ? null : () => setState(() => selectedDateDay = num), child: Container(alignment: Alignment.center, padding: const EdgeInsets.symmetric(vertical: 8), decoration: BoxDecoration(color: isSelected ? Colors.blue[800] : Colors.transparent, shape: BoxShape.circle), child: Text("$num", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isNextMonth ? Colors.grey[300] : (isSelected ? Colors.white : Colors.black87))))));
   }
 }

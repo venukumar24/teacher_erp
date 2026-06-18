@@ -59,7 +59,7 @@ class _MainLayoutState extends State<MainLayout> {
   final List<String> _studentsTabs = ["Students List", "All Student Siblings", "Student ID Cards"];
   final List<String> _examsTabs = ["Exam Details", "Exam Timetable", "Exam Hall Tickets", "Grade Report", "Grade Report Custom"];
   final List<String> _reportsTabs = ["Overview", "Student Reports", "Attendance Reports", "Exam Reports", "Class Reports", "Custom Reports"];
-  final List<String> _meetingsTabs = ["Schedule Online Meeting", "Calendar"];
+  final List<String> _meetingsTabs = ["Overview", "Schedule Online Meeting", "Calendar"];
   final List<String> _employeesTabs = ["Employees", "Teachers", "Attender/Aaya"];
 
   @override
@@ -139,7 +139,7 @@ class _MainLayoutState extends State<MainLayout> {
             _meetingsActiveTab = idx;
           });
         };
-        activeBody = const MeetingsScreen();
+        activeBody = MeetingsScreen(activeTab: _meetingsActiveTab);
       } else if (_moreSubScreen == "Employees") {
         headerTitle = "Employees";
         headerSubtitle = "Manage and view employee information";
